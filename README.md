@@ -6,15 +6,19 @@ Check out his original video on the renderer at [this link][1].
 
 [1]: https://youtu.be/kEB11PQ9Eo8?si=yxTQEEj4Vbmp17f5
 
-This fork replaces the Win32/WGL host with **GLFW** so the demo builds on Linux (and other platforms with OpenGL + GLFW + GLEW).
+My reasons for rewriting the engine are twofold.
+First, it currently relies heavily on the Windows API, which means it does not run on Linux.
+That makes me sad, since I run Linux.
+I want to play around with it!
+Second, it is a really cool feat technologically, and I figure that rewriting it would help me understand it better.
 
 ## Dependencies
 
 - CMake ≥ 3.28
 - A C++17 compiler (g++ recommended)
 - OpenGL
-- [GLFW](https://www.glfw.org/) 3.x
-- [GLEW](http://glew.sourceforge.net/)
+- GLFW 3.x
+- GLEW
 
 On Debian/Ubuntu:
 
@@ -31,7 +35,7 @@ cmake --build build
 ./build/non-euclidean
 ```
 
-Or with [just](https://github.com/casey/just):
+Or with just:
 
 ```bash
 just run
@@ -39,8 +43,9 @@ just run
 
 ## Controls
 
-* **Mouse** - Look around
-* **WASD** - Movement
-* **1 - 7** - Switch between different demo rooms
-* **Alt + Enter** - Toggle Fullscreen
-* **Esc** - Exit demo
+- Mouse - Look around
+- WASD - Movement
+- 1 - 7 - Switch between different demo rooms
+- Alt + Enter - Toggle Fullscreen
+- Esc - Exit demo
+
