@@ -12,14 +12,40 @@ That makes me sad, since I run Linux.
 I want to play around with it!
 Second, it is a really cool feat technologically, and I figure that rewriting it would help me understand it better.
 
-## Source Code Dependencies
+## Dependencies
 
-Add glew-2.1.0 to the main directory.
+- CMake ≥ 3.28
+- A C++17 compiler (g++ recommended)
+- OpenGL
+- GLFW 3.x
+- GLEW
+
+On Debian/Ubuntu:
+
+```bash
+sudo apt install build-essential cmake libgl1-mesa-dev libglfw3-dev libglew-dev
+```
+
+## Build & run
+
+```bash
+cmake -S . -B build -DCMAKE_CXX_COMPILER=g++
+cmake --build build
+# Working directory must be the repo root so assets/ resolves:
+./build/non-euclidean
+```
+
+Or with just:
+
+```bash
+just run
+```
 
 ## Controls
 
-* **Mouse** - Look around
-* **AWSD** - Movement
-* **1 - 7** - Switch between different demo rooms
-* **Alt + Enter** - Toggle Fullscreen
-* **Esc** - Exit demo
+- Mouse - Look around
+- WASD - Movement
+- 1 - 7 - Switch between different demo rooms
+- Alt + Enter - Toggle Fullscreen
+- Esc - Exit demo
+
