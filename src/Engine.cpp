@@ -16,20 +16,13 @@ const Input* GH_INPUT = nullptr;
 int GH_REC_LEVEL = 0;
 int64_t GH_FRAME = 0;
 
-LRESULT WINAPI StaticWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-  Engine* eng = (Engine*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
-  if (eng) {
-    return eng->WindowProc(hWnd, uMsg, wParam, lParam);
-  }
-  return DefWindowProc(hWnd, uMsg, wParam, lParam);
-}
-
 Engine::Engine() : window(NULL) {
   GH_ENGINE = this;
   GH_INPUT = &input;
   isFullscreen = false;
 
-  SetProcessDPIAware();
+  // TODO: What is this? Do we need it?
+  // SetProcessDPIAware();
   CreateGLWindow();
   InitGLObjects();
   SetupInputs();
@@ -51,11 +44,7 @@ Engine::Engine() : window(NULL) {
 }
 
 Engine::~Engine() {
-  ClipCursor(NULL);
-  wglMakeCurrent(NULL, NULL);
-  ReleaseDC(hWnd, hDC);
-  wglDeleteContext(hRC);
-  DestroyWindow(hWnd);
+  glfwTerminate();
 }
 
 int Engine::Run() {
@@ -71,58 +60,47 @@ int Engine::Run() {
   int64_t cur_ticks = timer.GetTicks();
   GH_FRAME = 0;
 
-  //Game loop
-  MSG msg;
-  while (true) {
-    if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
-      //Handle windows messages
-      if (msg.message == WM_QUIT) {
-        break;
-      } else {
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-      }
-    } else {
-      //Confine the cursor
-      ConfineCursor();
+  while (!glfwWindowShouldClose(window)) {
+    glfwPollEvents();
 
-      if (input.key_press['1']) {
-        LoadScene(0);
-      } else if (input.key_press['2']) {
-        LoadScene(1);
-      } else if (input.key_press['3']) {
-        LoadScene(2);
-      } else if (input.key_press['4']) {
-        LoadScene(3);
-      } else if (input.key_press['5']) {
-        LoadScene(4);
-      } else if (input.key_press['6']) {
-        LoadScene(5);
-      } else if (input.key_press['7']) {
-        LoadScene(6);
-      }
+    ConfineCursor();
 
-      //Used fixed time steps for updates
-      const int64_t new_ticks = timer.GetTicks();
-      for (int i = 0; cur_ticks < new_ticks && i < GH_MAX_STEPS; ++i) {
-        Update();
-        cur_ticks += ticks_per_step;
-        GH_FRAME += 1;
-        input.EndFrame();
-      }
-      cur_ticks = (cur_ticks < new_ticks ? new_ticks: cur_ticks);
-
-      //Setup camera for rendering
-      const float n = GH_CLAMP(NearestPortalDist() * 0.5f, GH_NEAR_MIN, GH_NEAR_MAX);
-      main_cam.worldView = player->WorldToCam();
-      main_cam.SetSize(iWidth, iHeight, n, GH_FAR);
-      main_cam.UseViewport();
-
-      //Render scene
-      GH_REC_LEVEL = GH_MAX_RECURSION;
-      Render(main_cam, 0, nullptr);
-      SwapBuffers(hDC);
+    if (input.key_press['1']) {
+      LoadScene(0);
+    } else if (input.key_press['2']) {
+      LoadScene(1);
+    } else if (input.key_press['3']) {
+      LoadScene(2);
+    } else if (input.key_press['4']) {
+      LoadScene(3);
+    } else if (input.key_press['5']) {
+      LoadScene(4);
+    } else if (input.key_press['6']) {
+      LoadScene(5);
+    } else if (input.key_press['7']) {
+      LoadScene(6);
     }
+
+    //Used fixed time steps for updates
+    const int64_t new_ticks = timer.GetTicks();
+    for (int i = 0; cur_ticks < new_ticks && i < GH_MAX_STEPS; ++i) {
+      Update();
+      cur_ticks += ticks_per_step;
+      GH_FRAME += 1;
+      input.EndFrame();
+    }
+    cur_ticks = (cur_ticks < new_ticks ? new_ticks: cur_ticks);
+
+    //Setup camera for rendering
+    const float n = GH_CLAMP(NearestPortalDist() * 0.5f, GH_NEAR_MIN, GH_NEAR_MAX);
+    main_cam.worldView = player->WorldToCam();
+    main_cam.SetSize(iWidth, iHeight, n, GH_FAR);
+    main_cam.UseViewport();
+
+    //Render scene
+    GH_REC_LEVEL = GH_MAX_RECURSION;
+    Render(main_cam, 0, nullptr);
+    glfwSwapBuffers(window);
   }
 
   DestroyGLObjects();
