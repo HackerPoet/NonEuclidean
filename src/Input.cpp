@@ -1,6 +1,5 @@
 #include "Input.h"
 #include "GameHeader.h"
-#include <Windows.h>
 #include <memory>
 
 Input::Input() {
