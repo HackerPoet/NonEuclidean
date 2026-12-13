@@ -1,27 +1,27 @@
 #pragma once
+#include <chrono>
+#include <cstdint>
 
 class Timer {
 public:
-  Timer() {
-    QueryPerformanceFrequency(&frequency);
-  }
+  Timer() = default;
 
   void Start() {
-    QueryPerformanceCounter(&t1);
+    t1 = Clock::now();
   }
 
   float Stop() {
-    QueryPerformanceCounter(&t2);
-    return float(t2.QuadPart - t1.QuadPart) / frequency.QuadPart;
+    t2 = Clock::now();
+    return SecondsBetween(t1, t2);
   }
 
   int64_t GetTicks() {
-    QueryPerformanceCounter(&t2);
-    return t2.QuadPart;
+    t2 = Clock::now();
+    return TicksFrom(t2);
   }
 
   int64_t SecondsToTicks(float s) {
-    return int64_t(float(frequency.QuadPart) * s);
+    return static_cast<int64_t>(static_cast<double>(s) * static_cast<double>(kTicksPerSecond));
   }
 
   float StopStart() {
@@ -31,6 +31,20 @@ public:
   }
 
 private:
-  LARGE_INTEGER frequency;        // ticks per second
-  LARGE_INTEGER t1, t2;           // ticks
+  using Clock = std::chrono::steady_clock;
+  using TimePoint = Clock::time_point;
+
+  static constexpr int64_t kTicksPerSecond = 1000000000LL; // nanoseconds
+
+  static int64_t TicksFrom(TimePoint tp) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+      tp.time_since_epoch()).count();
+  }
+
+  static float SecondsBetween(TimePoint a, TimePoint b) {
+    return std::chrono::duration<float>(b - a).count();
+  }
+
+  TimePoint t1{};
+  TimePoint t2{};
 };

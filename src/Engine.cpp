@@ -6,7 +6,9 @@
 #include "Level4.h"
 #include "Level5.h"
 #include "Level6.h"
+#include <cassert>
 #include <cmath>
+#include <cfloat>
 #include <iostream>
 #include <algorithm>
 
@@ -16,16 +18,29 @@ const Input* GH_INPUT = nullptr;
 int GH_REC_LEVEL = 0;
 int64_t GH_FRAME = 0;
 
-Engine::Engine() : window(NULL) {
+Engine::Engine()
+  : window(nullptr)
+  , iWidth(GH_SCREEN_WIDTH)
+  , iHeight(GH_SCREEN_HEIGHT)
+  , isFullscreen(false)
+  , windowedX(GH_SCREEN_X)
+  , windowedY(GH_SCREEN_Y)
+  , windowedWidth(GH_SCREEN_WIDTH)
+  , windowedHeight(GH_SCREEN_HEIGHT)
+  , cursorPosValid(false)
+  , lastCursorX(0.0)
+  , lastCursorY(0.0)
+  , occlusionCullingSupported(0) {
   GH_ENGINE = this;
   GH_INPUT = &input;
-  isFullscreen = false;
 
-  // TODO: What is this? Do we need it?
-  // SetProcessDPIAware();
   CreateGLWindow();
   InitGLObjects();
   SetupInputs();
+
+  if (GH_START_FULLSCREEN) {
+    ToggleFullscreen();
+  }
 
   player.reset(new Player);
   GH_PLAYER = player.get();
@@ -44,16 +59,17 @@ Engine::Engine() : window(NULL) {
 }
 
 Engine::~Engine() {
+  if (window) {
+    glfwDestroyWindow(window);
+    window = nullptr;
+  }
   glfwTerminate();
 }
 
 int Engine::Run() {
-  if (!hWnd || !hDC || !hRC) {
+  if (!window) {
     return 1;
   }
-
-  //Recieve events from this window
-  SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)this);
 
   //Setup the timer
   const int64_t ticks_per_step = timer.SecondsToTicks(GH_DT);
@@ -62,8 +78,6 @@ int Engine::Run() {
 
   while (!glfwWindowShouldClose(window)) {
     glfwPollEvents();
-
-    ConfineCursor();
 
     if (input.key_press['1']) {
       LoadScene(0);
@@ -246,67 +260,11 @@ void Engine::Render(const Camera& cam, GLuint curFBO, const Portal* skipPortal) 
 #endif
 }
 
-LRESULT Engine::WindowProc(HWND hCurWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-  static PAINTSTRUCT ps;
-  static BYTE lpb[256];
-  static UINT dwSize = sizeof(lpb);
-
-  switch (uMsg) {
-  case WM_SYSCOMMAND:
-    if (wParam == SC_SCREENSAVE || wParam == SC_MONITORPOWER) {
-      return 0;
-    }
-    break;
-
-  case WM_PAINT:
-    BeginPaint(hCurWnd, &ps);
-    EndPaint(hCurWnd, &ps);
-    return 0;
-
-  case WM_SIZE:
-    iWidth = LOWORD(lParam);
-    iHeight = HIWORD(lParam);
-    PostMessage(hCurWnd, WM_PAINT, 0, 0);
-    return 0;
-
-  case WM_KEYDOWN:
-    //Ignore repeat keys
-    if (lParam & 0x40000000) { return 0; }
-    input.key[wParam & 0xFF] = true;
-    input.key_press[wParam & 0xFF] = true;
-    if (wParam == VK_ESCAPE) {
-      PostQuitMessage(0);
-    }
-    return 0;
-
-  case WM_SYSKEYDOWN:
-    if (wParam == VK_RETURN) {
-      ToggleFullscreen();
-      return 0;
-    }
-    break;
-
-  case WM_KEYUP:
-    input.key[wParam & 0xFF] = false;
-    return 0;
-
-  case WM_INPUT:
-    dwSize = sizeof(lpb);
-    GetRawInputData((HRAWINPUT)lParam, RID_INPUT, lpb, &dwSize, sizeof(RAWINPUTHEADER));
-    input.UpdateRaw((const RAWINPUT*)lpb);
-    break;
-
-  case WM_CLOSE:
-    PostQuitMessage(0);
-    return 0;
-  }
-
-  return DefWindowProc(hCurWnd, uMsg, wParam, lParam);
-}
-
 void Engine::CreateGLWindow() {
-  // TODO: Error handling
-  glfwInit();
+  if (!glfwInit()) {
+    std::cerr << "Failed to initialize GLFW\n";
+    return;
+  }
 
   //Always start in windowed mode
   iWidth = GH_SCREEN_WIDTH;
@@ -320,13 +278,30 @@ void Engine::CreateGLWindow() {
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
 
   window = glfwCreateWindow(GH_SCREEN_WIDTH, GH_SCREEN_HEIGHT, GH_TITLE, nullptr, nullptr);
+  if (!window) {
+    std::cerr << "Failed to create GLFW window\n";
+    glfwTerminate();
+    return;
+  }
+
+  glfwSetWindowPos(window, GH_SCREEN_X, GH_SCREEN_Y);
   glfwMakeContextCurrent(window);
   glfwSetWindowUserPointer(window, this);
 }
 
 void Engine::InitGLObjects() {
-  //Initialize extensions
-  glewInit();
+  if (!window) {
+    return;
+  }
+
+  //Initialize extensions (must be after a current context)
+  glewExperimental = GL_TRUE;
+  const GLenum glewErr = glewInit();
+  if (glewErr != GLEW_OK) {
+    std::cerr << "glewInit failed: " << glewGetErrorString(glewErr) << "\n";
+  }
+  // GLEW may leave a benign GL error after init on some drivers
+  glGetError();
 
   //Basic global variables
   glClearColor(0.6f, 0.9f, 1.0f, 1.0f);
@@ -339,50 +314,33 @@ void Engine::InitGLObjects() {
   //Check GL functionality
   glGetQueryiv(GL_SAMPLES_PASSED_ARB, GL_QUERY_COUNTER_BITS_ARB, &occlusionCullingSupported);
 
-  //Attempt to enalbe vsync (if failure then oh well)
-  wglSwapIntervalEXT(1);
+  //Attempt to enable vsync (if failure then oh well)
+  glfwSwapInterval(1);
 }
 
 void Engine::DestroyGLObjects() {
-  curScene->Unload();
+  if (curScene) {
+    curScene->Unload();
+  }
   vObjects.clear();
   vPortals.clear();
 }
 
 void Engine::SetupInputs() {
-  static const int HID_USAGE_PAGE_GENERIC     = 0x01;
-  static const int HID_USAGE_GENERIC_MOUSE    = 0x02;
-  static const int HID_USAGE_GENERIC_JOYSTICK = 0x04;
-  static const int HID_USAGE_GENERIC_GAMEPAD  = 0x05;
+  if (!window) {
+    return;
+  }
 
-  RAWINPUTDEVICE Rid[3];
+  glfwSetFramebufferSizeCallback(window, FramebufferSizeCallback);
+  glfwSetKeyCallback(window, KeyCallback);
+  glfwSetCursorPosCallback(window, CursorPosCallback);
+  glfwSetMouseButtonCallback(window, MouseButtonCallback);
 
-  //Mouse
-  Rid[0].usUsagePage = HID_USAGE_PAGE_GENERIC;
-  Rid[0].usUsage = HID_USAGE_GENERIC_MOUSE;
-  Rid[0].dwFlags = RIDEV_INPUTSINK;
-  Rid[0].hwndTarget = hWnd;
-
-  //Joystick
-  Rid[1].usUsagePage = HID_USAGE_PAGE_GENERIC;
-  Rid[1].usUsage = HID_USAGE_GENERIC_JOYSTICK;
-  Rid[1].dwFlags = 0;
-  Rid[1].hwndTarget = 0;
-
-  //Gamepad
-  Rid[2].usUsagePage = HID_USAGE_PAGE_GENERIC;
-  Rid[2].usUsage = HID_USAGE_GENERIC_GAMEPAD;
-  Rid[2].dwFlags = 0;
-  Rid[2].hwndTarget = 0;
-
-  RegisterRawInputDevices(Rid, 3, sizeof(Rid[0]));
-}
-
-void Engine::ConfineCursor() {
   if (GH_HIDE_MOUSE) {
-    RECT rect;
-    GetWindowRect(hWnd, &rect);
-    SetCursorPos((rect.right + rect.left) / 2, (rect.top + rect.bottom) / 2);
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    if (glfwRawMouseMotionSupported()) {
+      glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+    }
   }
 }
 
@@ -395,20 +353,121 @@ float Engine::NearestPortalDist() const {
 }
 
 void Engine::ToggleFullscreen() {
+  if (!window) {
+    return;
+  }
+
   isFullscreen = !isFullscreen;
   if (isFullscreen) {
-    iWidth = GetSystemMetrics(SM_CXSCREEN);
-    iHeight = GetSystemMetrics(SM_CYSCREEN);
-    SetWindowLong(hWnd, GWL_STYLE, WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
-    SetWindowLong(hWnd, GWL_EXSTYLE, WS_EX_APPWINDOW);
-    SetWindowPos(hWnd, HWND_TOPMOST, 0, 0,
-      iWidth, iHeight, SWP_SHOWWINDOW);
+    glfwGetWindowPos(window, &windowedX, &windowedY);
+    glfwGetWindowSize(window, &windowedWidth, &windowedHeight);
+
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+    if (!monitor || !mode) {
+      isFullscreen = false;
+      return;
+    }
+
+    iWidth = mode->width;
+    iHeight = mode->height;
+    glfwSetWindowMonitor(window, monitor, 0, 0, iWidth, iHeight, mode->refreshRate);
+    glfwSwapInterval(1);
   } else {
-    iWidth = GH_SCREEN_WIDTH;
-    iHeight = GH_SCREEN_HEIGHT;
-    SetWindowLong(hWnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
-    SetWindowLong(hWnd, GWL_EXSTYLE, WS_EX_APPWINDOW | WS_EX_WINDOWEDGE);
-    SetWindowPos(hWnd, HWND_TOP, GH_SCREEN_X, GH_SCREEN_Y,
-      iWidth, iHeight, SWP_SHOWWINDOW);
+    iWidth = windowedWidth > 0 ? windowedWidth : GH_SCREEN_WIDTH;
+    iHeight = windowedHeight > 0 ? windowedHeight : GH_SCREEN_HEIGHT;
+    glfwSetWindowMonitor(window, nullptr, windowedX, windowedY, iWidth, iHeight, 0);
+    glfwSwapInterval(1);
+  }
+}
+
+void Engine::FramebufferSizeCallback(GLFWwindow* window, int width, int height) {
+  Engine* engine = static_cast<Engine*>(glfwGetWindowUserPointer(window));
+  if (engine) {
+    engine->OnFramebufferSize(width, height);
+  }
+}
+
+void Engine::KeyCallback(GLFWwindow* window, int key, int /*scancode*/, int action, int mods) {
+  Engine* engine = static_cast<Engine*>(glfwGetWindowUserPointer(window));
+  if (engine) {
+    engine->OnKey(key, action, mods);
+  }
+}
+
+void Engine::CursorPosCallback(GLFWwindow* window, double xpos, double ypos) {
+  Engine* engine = static_cast<Engine*>(glfwGetWindowUserPointer(window));
+  if (engine) {
+    engine->OnCursorPos(xpos, ypos);
+  }
+}
+
+void Engine::MouseButtonCallback(GLFWwindow* window, int button, int action, int /*mods*/) {
+  Engine* engine = static_cast<Engine*>(glfwGetWindowUserPointer(window));
+  if (engine) {
+    engine->OnMouseButton(button, action);
+  }
+}
+
+void Engine::OnFramebufferSize(int width, int height) {
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  iWidth = width;
+  iHeight = height;
+}
+
+void Engine::OnKey(int key, int action, int mods) {
+  // Ignore autorepeat (mirrors Win32 lParam 0x40000000 filter)
+  if (action == GLFW_REPEAT) {
+    return;
+  }
+
+  // GLFW_KEY_A..Z and 0..9 match ASCII, so Player/hotkeys keep working.
+  if (key >= 0 && key < 256) {
+    const bool pressed = (action == GLFW_PRESS);
+    input.key[key] = pressed;
+    if (pressed) {
+      input.key_press[key] = true;
+    }
+  }
+
+  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+    glfwSetWindowShouldClose(window, GLFW_TRUE);
+    return;
+  }
+
+  // Alt+Enter toggles fullscreen (WM_SYSKEYDOWN + VK_RETURN)
+  if (key == GLFW_KEY_ENTER && action == GLFW_PRESS && (mods & GLFW_MOD_ALT)) {
+    ToggleFullscreen();
+  }
+}
+
+void Engine::OnCursorPos(double xpos, double ypos) {
+  if (!cursorPosValid) {
+    lastCursorX = xpos;
+    lastCursorY = ypos;
+    cursorPosValid = true;
+    return;
+  }
+
+  const float dx = static_cast<float>(xpos - lastCursorX);
+  const float dy = static_cast<float>(ypos - lastCursorY);
+  lastCursorX = xpos;
+  lastCursorY = ypos;
+  input.UpdateMouseMotion(dx, dy);
+}
+
+void Engine::OnMouseButton(int button, int action) {
+  int mapped = -1;
+  if (button == GLFW_MOUSE_BUTTON_LEFT) {
+    mapped = 0;
+  } else if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
+    mapped = 1;
+  } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+    mapped = 2;
+  }
+  if (mapped >= 0) {
+    input.UpdateMouseButton(mapped, action == GLFW_PRESS);
   }
 }

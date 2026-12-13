@@ -1,11 +1,13 @@
 #pragma once
 #include <stdint.h>
+#ifdef _MSC_VER
 #pragma warning(disable : 4100) // Unreferenced formal parameter
 #pragma warning(disable : 4099) // Missing PDB file
+#endif
 
-//Windows
+//Window
 static const char GH_TITLE[] = "NonEuclideanDemo";
-static const char GH_CLASS[] = "NED";
+
 
 //General
 static const float GH_PI = 3.141592653589793f;

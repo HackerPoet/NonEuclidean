@@ -4,8 +4,8 @@
 
 Shader::Shader(const char* name) {
   //Get the file paths
-  const std::string vert = "Shaders/" + std::string(name) + ".vert";
-  const std::string frag = "Shaders/" + std::string(name) + ".frag";
+  const std::string vert = "assets/shaders/" + std::string(name) + ".vert";
+  const std::string frag = "assets/shaders/" + std::string(name) + ".frag";
 
   //Load the shaders from disk
   vertId = LoadShader(vert.c_str(), GL_VERTEX_SHADER);

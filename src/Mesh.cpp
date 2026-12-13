@@ -7,7 +7,7 @@
 
 Mesh::Mesh(const char* fname) {
   //Open the file for reading
-  std::ifstream fin(std::string("Meshes/") + fname);
+  std::ifstream fin(std::string("assets/models/") + fname);
   if (!fin) {
     return;
   }

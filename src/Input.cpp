@@ -1,6 +1,6 @@
 #include "Input.h"
 #include "GameHeader.h"
-#include <memory>
+#include <cstring>
 
 Input::Input() {
   memset(this, 0, sizeof(Input));
@@ -15,31 +15,19 @@ void Input::EndFrame() {
   mouse_ddy = 0.0f;
 }
 
-void Input::UpdateRaw(const tagRAWINPUT* raw) {
-  static BYTE buffer[2048];
-  static UINT buffer_size = sizeof(buffer);
+void Input::UpdateMouseMotion(float dx, float dy) {
+  mouse_ddx += dx;
+  mouse_ddy += dy;
+}
 
-  if (raw->header.dwType == RIM_TYPEMOUSE) {
-    if (raw->data.mouse.usFlags == MOUSE_MOVE_RELATIVE) {
-      mouse_ddx += raw->data.mouse.lLastX;
-      mouse_ddy += raw->data.mouse.lLastY;
-    }
-    if (raw->data.mouse.usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN) {
-      mouse_button[0] = true;
-      mouse_button_press[0] = true;
-    }
-    if (raw->data.mouse.usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN) {
-      mouse_button[1] = true;
-      mouse_button_press[1] = true;
-    }
-    if (raw->data.mouse.usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN) {
-      mouse_button[2] = true;
-      mouse_button_press[2] = true;
-    }
-    if (raw->data.mouse.usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP) mouse_button[0] = false;
-    if (raw->data.mouse.usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP) mouse_button[1] = false;
-    if (raw->data.mouse.usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP) mouse_button[2] = false;
-  } else if (raw->header.dwType == RIM_TYPEHID) {
-    //TODO:
+void Input::UpdateMouseButton(int button, bool pressed) {
+  if (button < 0 || button > 2) {
+    return;
+  }
+  if (pressed) {
+    mouse_button[button] = true;
+    mouse_button_press[button] = true;
+  } else {
+    mouse_button[button] = false;
   }
 }

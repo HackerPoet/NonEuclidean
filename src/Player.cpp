@@ -59,10 +59,11 @@ void Player::Update() {
 
 #if 0
   //Jumping
-  if (onGround && GH_INPUT->key[VK_SPACE]) {
+  if (onGround && GH_INPUT->key[' ']) {
     velocity.y += 2.0f * p_scale;
   }
 #endif
+
 
   //Reset ground state after update finishes
   onGround = false;

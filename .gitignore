@@ -1,3 +1,5 @@
 /.cache
 /build
 /glew-2.1.0
+*.log
+*.link.log

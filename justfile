@@ -1,5 +1,6 @@
 build:
+  cmake -S . -B build -DCMAKE_CXX_COMPILER=g++
   cmake --build build
 
 run: build
-  build/non-euclidean
+  cd {{justfile_directory()}} && ./build/non-euclidean

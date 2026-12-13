@@ -1,12 +1,12 @@
 #pragma once
 
-struct tagRAWINPUT;
 class Input {
 public:
   Input();
 
   void EndFrame();
-  void UpdateRaw(const tagRAWINPUT* raw);
+  void UpdateMouseMotion(float dx, float dy);
+  void UpdateMouseButton(int button, bool pressed);
 
   //Keyboard
   bool key[256];

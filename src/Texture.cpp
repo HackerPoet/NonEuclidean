@@ -8,7 +8,7 @@ Texture::Texture(const char* fname, int rows, int cols) {
   is3D = (rows > 1 || cols > 1);
 
   //Open the bitmap
-  std::ifstream fin(std::string("Textures/") + fname, std::ios::in | std::ios::binary);
+  std::ifstream fin(std::string("assets/textures/") + fname, std::ios::in | std::ios::binary);
   if (!fin) {
     texId = 0;
     return;

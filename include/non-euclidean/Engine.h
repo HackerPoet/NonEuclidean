@@ -9,10 +9,9 @@
 #include "Scene.h"
 #include "Sky.h"
 #include <GL/glew.h>
+#include <GLFW/glfw3.h>
 #include <memory>
 #include <vector>
-
-#include <GLFW/glfw3.h>
 
 class Engine {
 public:
@@ -24,8 +23,6 @@ public:
   void Render(const Camera& cam, GLuint curFBO, const Portal* skipPortal);
   void LoadScene(int ix);
 
-  LRESULT WindowProc(HWND hCurWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
-
   const Player& GetPlayer() const { return *player; }
   float NearestPortalDist() const;
 
@@ -34,14 +31,32 @@ private:
   void InitGLObjects();
   void DestroyGLObjects();
   void SetupInputs();
-  void ConfineCursor();
   void ToggleFullscreen();
 
-  GLFWwindow *window;
+  static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
+  static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
+  static void CursorPosCallback(GLFWwindow* window, double xpos, double ypos);
+  static void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
+
+  void OnFramebufferSize(int width, int height);
+  void OnKey(int key, int action, int mods);
+  void OnCursorPos(double xpos, double ypos);
+  void OnMouseButton(int button, int action);
+
+  GLFWwindow* window;
 
   int iWidth;         // window width
   int iHeight;        // window height
   bool isFullscreen;   // fullscreen state
+
+  int windowedX;
+  int windowedY;
+  int windowedWidth;
+  int windowedHeight;
+
+  bool cursorPosValid;
+  double lastCursorX;
+  double lastCursorY;
 
   Camera main_cam;
   Input input;
