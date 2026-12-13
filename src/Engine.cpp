@@ -6,7 +6,6 @@
 #include "Level4.h"
 #include "Level5.h"
 #include "Level6.h"
-#include <GL/wglew.h>
 #include <cmath>
 #include <iostream>
 #include <algorithm>
@@ -25,7 +24,7 @@ LRESULT WINAPI StaticWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
   return DefWindowProc(hWnd, uMsg, wParam, lParam);
 }
 
-Engine::Engine() : hWnd(NULL), hDC(NULL), hRC(NULL) {
+Engine::Engine() : window(NULL) {
   GH_ENGINE = this;
   GH_INPUT = &input;
   isFullscreen = false;
@@ -328,88 +327,23 @@ LRESULT Engine::WindowProc(HWND hCurWnd, UINT uMsg, WPARAM wParam, LPARAM lParam
 }
 
 void Engine::CreateGLWindow() {
-  WNDCLASSEX wc;
-  hInstance = GetModuleHandle(NULL);
-  wc.cbSize = sizeof(WNDCLASSEX);
-  wc.style = CS_OWNDC;
-  wc.lpfnWndProc = (WNDPROC)StaticWindowProc;
-  wc.cbClsExtra = 0;
-  wc.cbWndExtra = 0;
-  wc.hInstance = hInstance;
-  wc.hIcon = LoadIcon(NULL, IDI_WINLOGO);
-  wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-  wc.hbrBackground = NULL;
-  wc.lpszMenuName = NULL;
-  wc.lpszClassName = GH_CLASS;
-  wc.hIconSm = NULL;
-
-  if (!RegisterClassEx(&wc)) {
-    MessageBoxEx(NULL, "RegisterClass() failed: Cannot register window class.", "Error", MB_OK, 0);
-    return;
-  }
+  // TODO: Error handling
+  glfwInit();
 
   //Always start in windowed mode
   iWidth = GH_SCREEN_WIDTH;
   iHeight = GH_SCREEN_HEIGHT;
 
-  //Create the window
-  hWnd = CreateWindowEx(
-    WS_EX_APPWINDOW | WS_EX_WINDOWEDGE,
-    GH_CLASS,
-    GH_TITLE,
-    WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-    GH_SCREEN_X,
-    GH_SCREEN_Y,
-    iWidth,
-    iHeight,
-    NULL,
-    NULL,
-    hInstance,
-    NULL);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+  // This project makes use of legacy OpenGL features, so we cannot jump to using the core profile
+  // yet. It would be nice to migrate to core later, but only once I understand everything going on
+  // with the OpenGL code.
+  glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
 
-  if (hWnd == NULL) {
-    MessageBoxEx(NULL, "CreateWindow() failed:  Cannot create a window.", "Error", MB_OK, 0);
-    return;
-  }
-
-  hDC = GetDC(hWnd);
-
-  PIXELFORMATDESCRIPTOR pfd;
-  memset(&pfd, 0, sizeof(pfd));
-  pfd.nSize = sizeof(pfd);
-  pfd.nVersion = 1;
-  pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
-  pfd.iPixelType = PFD_TYPE_RGBA;
-  pfd.cColorBits = 32;
-  pfd.cDepthBits = 32;
-  pfd.iLayerType = PFD_MAIN_PLANE;
-
-  const int pf = ChoosePixelFormat(hDC, &pfd);
-  if (pf == 0) {
-    MessageBoxEx(NULL, "ChoosePixelFormat() failed: Cannot find a suitable pixel format.", "Error", MB_OK, 0);
-    return;
-  }
-
-  if (SetPixelFormat(hDC, pf, &pfd) == FALSE) {
-    MessageBoxEx(NULL, "SetPixelFormat() failed: Cannot set format specified.", "Error", MB_OK, 0);
-    return;
-  }
-
-  DescribePixelFormat(hDC, pf, sizeof(PIXELFORMATDESCRIPTOR), &pfd);
-
-  hRC = wglCreateContext(hDC);
-  wglMakeCurrent(hDC, hRC);
-
-  if (GH_START_FULLSCREEN) {
-    ToggleFullscreen();
-  }
-  if (GH_HIDE_MOUSE) {
-    ShowCursor(FALSE);
-  }
-
-  ShowWindow(hWnd, SW_SHOW);
-  SetForegroundWindow(hWnd);
-  SetFocus(hWnd);
+  window = glfwCreateWindow(GH_SCREEN_WIDTH, GH_SCREEN_HEIGHT, GH_TITLE, nullptr, nullptr);
+  glfwMakeContextCurrent(window);
+  glfwSetWindowUserPointer(window, this);
 }
 
 void Engine::InitGLObjects() {

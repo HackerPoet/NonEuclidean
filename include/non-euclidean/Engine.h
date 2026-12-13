@@ -9,9 +9,10 @@
 #include "Scene.h"
 #include "Sky.h"
 #include <GL/glew.h>
-#include <windows.h>
 #include <memory>
 #include <vector>
+
+#include <GLFW/glfw3.h>
 
 class Engine {
 public:
@@ -36,13 +37,10 @@ private:
   void ConfineCursor();
   void ToggleFullscreen();
 
-  HDC   hDC;           // device context
-  HGLRC hRC;				   // opengl context
-  HWND  hWnd;				   // window
-  HINSTANCE hInstance; // process id
+  GLFWwindow *window;
 
-  LONG iWidth;         // window width
-  LONG iHeight;        // window height
+  int iWidth;         // window width
+  int iHeight;        // window height
   bool isFullscreen;   // fullscreen state
 
   Camera main_cam;
