@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
 
+# Some environments default `c++` to clang without a usable libstdc++ link line.
+if(NOT DEFINED CACHE{CMAKE_CXX_COMPILER} AND EXISTS "/usr/bin/g++")
+  set(CMAKE_CXX_COMPILER "/usr/bin/g++" CACHE FILEPATH "C++ compiler")
+endif()
+
 project(NonEuclidean LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
