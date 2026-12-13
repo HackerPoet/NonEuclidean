@@ -1,5 +1,5 @@
 build:
-  cmake -S . -B build -DCMAKE_CXX_COMPILER=g++
+  cmake -B build
   cmake --build build
 
 run: build
