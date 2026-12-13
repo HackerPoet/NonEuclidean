@@ -1,9 +1,3 @@
-*.exe
-*.ilk
-*.pdb
-*.vs
-Debug/
-Release/
-Floorplan/
-Thumbs.db
-glew-2.1.0
+/.cache
+/build
+/glew-2.1.0
